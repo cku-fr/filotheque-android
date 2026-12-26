@@ -15,13 +15,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ColorLens
@@ -49,6 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,14 +63,9 @@ import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.domain.color.ColorUtils
 import com.filotheque.app.ui.components.GlitterOverlay
 import com.filotheque.app.ui.components.MultiSelectThreadPickerDialog
-import com.filotheque.app.ui.components.parseComposeColor
 import com.filotheque.app.ui.components.swatchBrush
 import com.filotheque.app.ui.components.threadDisplayName
-import com.filotheque.app.ui.theme.DangerBg
-import com.filotheque.app.ui.theme.DangerRed
-import com.filotheque.app.ui.theme.OutlineSoft
-import com.filotheque.app.ui.theme.SuccessBg
-import com.filotheque.app.ui.theme.SuccessGreen
+import com.filotheque.app.ui.theme.FilothequeTheme
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -82,6 +83,7 @@ fun BraceletsScreen(
     modifier: Modifier = Modifier
 ) {
     var showCreateSheet by remember { mutableStateOf(false) }
+    val extColors = FilothequeTheme.colors
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -121,7 +123,7 @@ fun BraceletsScreen(
                 modifier = Modifier.fillMaxWidth().clickable { onSelectProject(pwt.project.id) },
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, OutlineSoft)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(
@@ -141,11 +143,11 @@ fun BraceletsScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (allReady) SuccessBg else DangerBg
+                            color = if (allReady) extColors.successContainer else extColors.dangerContainer
                         ) {
                             Text(
                                 text = if (allReady) "Prêt !" else "${total - owned} manquant(s)",
-                                color = if (allReady) SuccessGreen else DangerRed,
+                                color = if (allReady) extColors.success else extColors.danger,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -166,7 +168,7 @@ fun BraceletsScreen(
                                     .background(swatchBrush(t))
                                     .border(
                                         width = if (t.quantity == 0) 2.dp else 1.dp,
-                                        color = if (t.quantity == 0) DangerRed else Color.Black.copy(alpha = 0.15f),
+                                        color = if (t.quantity == 0) extColors.danger else MaterialTheme.colorScheme.outline,
                                         shape = CircleShape
                                     )
                             ) {
@@ -215,6 +217,9 @@ fun BraceletsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .navigationBarsPadding()
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 28.dp)
             ) {
@@ -224,7 +229,12 @@ fun BraceletsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(selectedProject.project.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = selectedProject.project.name,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { heading() }
+                        )
                         if (selectedProject.project.patternSource.isNotBlank()) {
                             Text(
                                 selectedProject.project.patternSource,
@@ -234,7 +244,7 @@ fun BraceletsScreen(
                         }
                     }
                     IconButton(onClick = { onDeleteProject(selectedProject) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Supprimer le projet", tint = DangerRed)
+                        Icon(Icons.Default.Delete, contentDescription = "Supprimer le projet", tint = extColors.danger)
                     }
                 }
 
@@ -278,11 +288,11 @@ fun BraceletsScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (t.quantity > 0) SuccessBg else DangerBg
+                            color = if (t.quantity > 0) extColors.successContainer else extColors.dangerContainer
                         ) {
                             Text(
                                 text = if (t.quantity > 0) "×${t.quantity}" else "Manquant",
-                                color = if (t.quantity > 0) SuccessGreen else DangerRed,
+                                color = if (t.quantity > 0) extColors.success else extColors.danger,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -312,12 +322,12 @@ fun BraceletsScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = SuccessBg,
+                        color = extColors.successContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "✓ Tous les fils manquants sont déjà dans les courses",
-                            color = SuccessGreen,
+                            color = extColors.success,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
@@ -362,10 +372,18 @@ fun BraceletsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .navigationBarsPadding()
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 28.dp)
             ) {
-                Text("Nouveau bracelet", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Nouveau bracelet",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
+                )
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
                     value = name,

@@ -46,7 +46,7 @@ private data class RawEquivalence(
         ProjectThreadCrossRef::class
     ],
     version = 3,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun threadDao(): ThreadDao

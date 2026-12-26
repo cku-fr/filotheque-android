@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,7 +60,8 @@ fun ThreadCollectionView(
     onToggleSortMode: () -> Unit,
     onThreadClick: (ThreadEntity) -> Unit,
     onAdjustQuantity: (Long, Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLoaded: Boolean = true
 ) {
     val totalSkeins = threads.sumOf { it.quantity }
 
@@ -113,7 +115,14 @@ fun ThreadCollectionView(
             }
         }
 
-        if (threads.isEmpty()) {
+        if (!isLoaded && threads.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        } else if (threads.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(32.dp),
                 contentAlignment = Alignment.Center
@@ -125,7 +134,7 @@ fun ThreadCollectionView(
             }
         } else if (viewMode == ViewMode.GRID) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+                columns = GridCells.Adaptive(minSize = 108.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 92.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

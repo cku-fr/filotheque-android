@@ -38,19 +38,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.domain.color.ColorUtils
 import com.filotheque.app.ui.components.GlitterOverlay
-import com.filotheque.app.ui.components.parseComposeColor
 import com.filotheque.app.ui.components.swatchBrush
 import com.filotheque.app.ui.components.threadDisplayName
-import com.filotheque.app.ui.theme.DangerRed
-import com.filotheque.app.ui.theme.OutlineSoft
-import com.filotheque.app.ui.theme.SuccessBg
-import com.filotheque.app.ui.theme.SuccessGreen
+import com.filotheque.app.ui.theme.FilothequeTheme
 
 @Composable
 fun ShoppingListScreen(
@@ -60,6 +58,7 @@ fun ShoppingListScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val extColors = FilothequeTheme.colors
 
     if (items.isEmpty()) {
         Box(
@@ -118,14 +117,16 @@ fun ShoppingListScreen(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                    modifier = Modifier
+                        .padding(top = 8.dp, bottom = 2.dp)
+                        .semantics { heading() }
                 )
             }
             items(brandItems, key = { it.id }) { thread ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, OutlineSoft)
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -159,8 +160,8 @@ fun ShoppingListScreen(
                             onClick = { onMarkPurchased(thread) },
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = SuccessBg,
-                                contentColor = SuccessGreen
+                                containerColor = extColors.successContainer,
+                                contentColor = extColors.success
                             ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
@@ -172,7 +173,7 @@ fun ShoppingListScreen(
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
                                 contentDescription = "Retirer de la liste",
-                                tint = DangerRed
+                                tint = extColors.danger
                             )
                         }
                     }

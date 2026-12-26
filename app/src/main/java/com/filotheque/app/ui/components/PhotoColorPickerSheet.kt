@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,6 +61,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -66,8 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.domain.color.ColorUtils
-import com.filotheque.app.ui.theme.SuccessBg
-import com.filotheque.app.ui.theme.SuccessGreen
+import com.filotheque.app.ui.theme.FilothequeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -92,6 +95,8 @@ fun PhotoColorPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp)
         ) {
@@ -122,10 +127,17 @@ fun PhotoColorPickerContent(
     var reticlePos by remember { mutableStateOf<Offset?>(null) }
     var sampledHex by remember { mutableStateOf<String?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
 
-    fun loadUri(uri: Uri) {
+    fun loadUri(uri: Uri, tempFileToDelete: File? = null) {
         scope.launch {
-            val loaded = withContext(Dispatchers.IO) { decodeScaledBitmap(context, uri, 1024) }
+            val loaded = withContext(Dispatchers.IO) {
+                try {
+                    decodeScaledBitmap(context, uri, 1024)
+                } finally {
+                    tempFileToDelete?.delete()
+                }
+            }
             bitmap = loaded
             reticlePos = null
             sampledHex = null
@@ -135,8 +147,16 @@ fun PhotoColorPickerContent(
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture()
     ) { success ->
-        if (success) {
-            pendingCameraUri?.let { loadUri(it) }
+        val file = pendingCameraFile
+        val uri = pendingCameraUri
+        pendingCameraFile = null
+        pendingCameraUri = null
+        if (success && uri != null) {
+            loadUri(uri, tempFileToDelete = file)
+        } else if (file != null) {
+            scope.launch(Dispatchers.IO) {
+                file.delete()
+            }
         }
     }
 
@@ -173,7 +193,8 @@ fun PhotoColorPickerContent(
         Text(
             text = "Reconnaissance couleur par photo",
             fontSize = 18.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() }
         )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -186,7 +207,8 @@ fun PhotoColorPickerContent(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = {
-                        val uri = createTempImageUri(context)
+                        val (file, uri) = createTempImageFileAndUri(context)
+                        pendingCameraFile = file
                         pendingCameraUri = uri
                         cameraLauncher.launch(uri)
                     },
@@ -364,10 +386,11 @@ private fun MatchRow(
             Text("ΔE = ${String.format("%.1f", match.deltaE)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (t.quantity > 0) {
-            Surface(shape = RoundedCornerShape(8.dp), color = SuccessBg) {
+            val extColors = FilothequeTheme.colors
+            Surface(shape = RoundedCornerShape(8.dp), color = extColors.successContainer) {
                 Text(
                     text = "×${t.quantity}",
-                    color = SuccessGreen,
+                    color = extColors.success,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -377,10 +400,16 @@ private fun MatchRow(
     }
 }
 
-private fun createTempImageUri(context: Context): Uri {
+private fun createTempImageFileAndUri(context: Context): Pair<File, Uri> {
     val dir = File(context.cacheDir, "images").apply { mkdirs() }
+    dir.listFiles { file ->
+        file.isFile && file.name.startsWith("capture_") && file.name.endsWith(".jpg")
+    }?.forEach { stale ->
+        stale.delete()
+    }
     val file = File(dir, "capture_${System.currentTimeMillis()}.jpg")
-    return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    return file to uri
 }
 
 private fun decodeScaledBitmap(context: Context, uri: Uri, maxDim: Int): Bitmap? {

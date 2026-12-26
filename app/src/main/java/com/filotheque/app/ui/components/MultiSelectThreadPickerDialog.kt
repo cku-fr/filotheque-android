@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -60,7 +59,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.domain.color.ColorUtils
 import com.filotheque.app.ui.screens.COLOR_FAMILIES
-import com.filotheque.app.ui.theme.OutlineSoft
 import com.filotheque.app.ui.theme.TextPrimary
 
 private enum class PickerFilter(val label: String) {
@@ -153,8 +151,8 @@ fun MultiSelectThreadPickerDialog(
             ) {
                 if (selectedThreads.isNotEmpty()) {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
@@ -162,19 +160,25 @@ fun MultiSelectThreadPickerDialog(
                         items(selectedThreads, key = { it.id }) { t ->
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(parseComposeColor(t.hexColor))
-                                    .border(1.5.dp, Color.White, CircleShape)
+                                    .size(48.dp)
                                     .clickable { selectedIds = selectedIds - t.id },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Retirer ${t.code}",
-                                    tint = if (ColorUtils.isLightColor(t.hexColor)) TextPrimary else Color.White,
-                                    modifier = Modifier.size(14.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(parseComposeColor(t.hexColor))
+                                        .border(1.5.dp, Color.White, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Retirer ${t.code}",
+                                        tint = if (ColorUtils.isLightColor(t.hexColor)) TextPrimary else Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -226,7 +230,7 @@ fun MultiSelectThreadPickerDialog(
                 )
 
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = GridCells.Adaptive(minSize = 108.dp),
                     contentPadding = PaddingValues(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -245,7 +249,7 @@ fun MultiSelectThreadPickerDialog(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             border = BorderStroke(
                                 width = if (isSelected) 2.5.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else OutlineSoft
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                             )
                         ) {
                             Column(modifier = Modifier.padding(7.dp)) {

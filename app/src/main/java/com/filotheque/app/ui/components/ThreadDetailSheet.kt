@@ -9,11 +9,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -42,14 +46,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.domain.color.ColorUtils
-import com.filotheque.app.ui.theme.SecondaryCoral
-import com.filotheque.app.ui.theme.SuccessBg
-import com.filotheque.app.ui.theme.SuccessGreen
+import com.filotheque.app.ui.theme.FilothequeTheme
 import com.filotheque.app.ui.theme.TextPrimary
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,11 +73,15 @@ fun ThreadDetailSheet(
     var noteText by remember(thread.id) { mutableStateOf(thread.note) }
     var showDeleteConfirm by remember(thread.id) { mutableStateOf(false) }
     val isCustomThread = thread.brandId != "DMC" && thread.brandId != "ANCHOR"
+    val extColors = FilothequeTheme.colors
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp)
         ) {
@@ -110,7 +118,8 @@ fun ThreadDetailSheet(
                             text = "${thread.code} — ${thread.name}",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = onSwatchColor
+                            color = onSwatchColor,
+                            modifier = Modifier.semantics { heading() }
                         )
                     }
                     Text(
@@ -131,29 +140,33 @@ fun ThreadDetailSheet(
             ) {
                 Text("Quantité en stock", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { onAdjustQuantity(-1) },
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Icon(Icons.Default.Remove, contentDescription = "Retirer")
+                    IconButton(onClick = { onAdjustQuantity(-1) }) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Remove, contentDescription = "Retirer")
+                        }
                     }
                     Text(
                         text = thread.quantity.toString(),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp)
                     )
-                    IconButton(
-                        onClick = { onAdjustQuantity(1) },
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "Ajouter")
+                    IconButton(onClick = { onAdjustQuantity(1) }) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Ajouter")
+                        }
                     }
                 }
             }
@@ -189,10 +202,10 @@ fun ThreadDetailSheet(
                                     Text("${eq.brandName} ${eq.code} (${eq.name})", fontSize = 13.sp)
                                 }
                                 if (eq.quantity > 0) {
-                                    Surface(shape = RoundedCornerShape(8.dp), color = SuccessBg) {
+                                    Surface(shape = RoundedCornerShape(8.dp), color = extColors.successContainer) {
                                         Text(
                                             text = "×${eq.quantity} en stock",
-                                            color = SuccessGreen,
+                                            color = extColors.success,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -226,7 +239,8 @@ fun ThreadDetailSheet(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (thread.isOnShoppingList) SecondaryCoral else MaterialTheme.colorScheme.primary
+                    containerColor = if (thread.isOnShoppingList) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                    contentColor = if (thread.isOnShoppingList) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onPrimary
                 )
             ) {
                 Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))

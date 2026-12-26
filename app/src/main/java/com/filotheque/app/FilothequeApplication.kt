@@ -1,6 +1,7 @@
 package com.filotheque.app
 
 import android.app.Application
+import androidx.room.withTransaction
 import com.filotheque.app.data.backup.BackupManager
 import com.filotheque.app.data.local.AppDatabase
 import com.filotheque.app.data.repository.ProjectRepository
@@ -8,7 +9,11 @@ import com.filotheque.app.data.repository.ThreadRepository
 
 class AppContainer(application: Application) {
     private val database = AppDatabase.getInstance(application)
-    private val backupManager = BackupManager(database.threadDao(), database.projectDao())
+    private val backupManager = BackupManager(
+        threadDao = database.threadDao(),
+        projectDao = database.projectDao(),
+        runInTransaction = { block -> database.withTransaction { block() } }
+    )
 
     val threadRepository = ThreadRepository(
         threadDao = database.threadDao(),

@@ -43,8 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.domain.color.ColorUtils
-import com.filotheque.app.ui.theme.OutlineSoft
-import com.filotheque.app.ui.theme.SecondaryCoral
 import com.filotheque.app.ui.theme.TextPrimary
 
 fun parseComposeColor(hex: String): Color {
@@ -139,7 +137,7 @@ fun ThreadGridCard(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, OutlineSoft)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(modifier = Modifier.padding(8.dp)) {
             Box(
@@ -162,12 +160,12 @@ fun ThreadGridCard(
                         Surface(
                             modifier = Modifier.align(Alignment.TopStart),
                             shape = RoundedCornerShape(8.dp),
-                            color = SecondaryCoral
+                            color = MaterialTheme.colorScheme.secondary
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ShoppingCart,
                                 contentDescription = "À acheter",
-                                tint = Color.White,
+                                tint = MaterialTheme.colorScheme.onSecondary,
                                 modifier = Modifier.padding(3.dp).size(12.dp)
                             )
                         }
@@ -231,7 +229,7 @@ fun ThreadListRow(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, OutlineSoft)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -265,7 +263,7 @@ fun ThreadListRow(
                         Icon(
                             imageVector = Icons.Default.ShoppingCart,
                             contentDescription = "À acheter",
-                            tint = SecondaryCoral,
+                            tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -279,29 +277,33 @@ fun ThreadListRow(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = { onAdjustQuantity(-1) },
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Icon(Icons.Default.Remove, contentDescription = "Retirer", modifier = Modifier.size(16.dp))
+                IconButton(onClick = { onAdjustQuantity(-1) }) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Remove, contentDescription = "Retirer", modifier = Modifier.size(16.dp))
+                    }
                 }
                 Text(
                     text = thread.quantity.toString(),
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
-                    modifier = Modifier.padding(horizontal = 10.dp)
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
-                IconButton(
-                    onClick = { onAdjustQuantity(1) },
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Ajouter", modifier = Modifier.size(16.dp))
+                IconButton(onClick = { onAdjustQuantity(1) }) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Ajouter", modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }

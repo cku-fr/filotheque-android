@@ -50,11 +50,29 @@ data class BackupThreadRef(
 
 class BackupManager(
     private val threadDao: ThreadDao,
-    private val projectDao: ProjectDao
+    private val projectDao: ProjectDao,
+    private val runInTransaction: suspend (suspend () -> Int) -> Int = { block -> block() }
 ) {
+    companion object {
+        const val CURRENT_SCHEMA_VERSION = 1
+    }
+
     private val json = Json {
         prettyPrint = true
         ignoreUnknownKeys = true
+    }
+
+    fun parseAndValidate(rawJson: String): BackupPayload {
+        val payload = json.decodeFromString<BackupPayload>(rawJson)
+        if (payload.schemaVersion > CURRENT_SCHEMA_VERSION) {
+            throw IllegalArgumentException(
+                "Cette sauvegarde provient d'une version plus récente de Filothèque. Mettez l'application à jour avant d'importer."
+            )
+        }
+        if (payload.schemaVersion < 1) {
+            throw IllegalArgumentException("Format de sauvegarde invalide.")
+        }
+        return payload
     }
 
     suspend fun exportToJson(): String {
@@ -88,63 +106,81 @@ class BackupManager(
     }
 
     suspend fun importFromJson(rawJson: String): Int {
-        val payload = json.decodeFromString<BackupPayload>(rawJson)
-        var restoredCount = 0
+        val payload = parseAndValidate(rawJson)
+        return runInTransaction {
+            var restoredCount = 0
 
-        payload.threads.forEach { bt ->
-            val existing = threadDao.findByBrandAndCode(bt.brandId, bt.code)
-            if (existing != null) {
-                threadDao.updateThread(
-                    existing.copy(
-                        quantity = bt.quantity,
-                        isOnShoppingList = bt.isOnShoppingList,
-                        note = bt.note,
-                        isGlitter = bt.isGlitter,
-                        gradientColors = bt.gradientColors,
-                        updatedAt = System.currentTimeMillis()
+            payload.threads.forEach { bt ->
+                val existing = threadDao.findByBrandAndCode(bt.brandId, bt.code)
+                if (existing != null) {
+                    threadDao.updateThread(
+                        existing.copy(
+                            quantity = bt.quantity,
+                            isOnShoppingList = bt.isOnShoppingList,
+                            note = bt.note,
+                            isGlitter = bt.isGlitter,
+                            gradientColors = bt.gradientColors,
+                            updatedAt = System.currentTimeMillis()
+                        )
                     )
-                )
-            } else {
-                threadDao.insertBrand(
-                    BrandEntity(id = bt.brandId, name = bt.brandName, isBuiltIn = false)
-                )
-                threadDao.insertThread(
-                    ThreadEntity(
-                        brandId = bt.brandId,
-                        brandName = bt.brandName,
-                        code = bt.code,
-                        name = bt.name,
-                        hexColor = bt.hexColor,
-                        colorFamily = bt.colorFamily,
-                        quantity = bt.quantity,
-                        isOnShoppingList = bt.isOnShoppingList,
-                        note = bt.note,
-                        isGlitter = bt.isGlitter,
-                        gradientColors = bt.gradientColors
+                } else {
+                    threadDao.insertBrand(
+                        BrandEntity(id = bt.brandId, name = bt.brandName, isBuiltIn = false)
                     )
-                )
-            }
-            restoredCount++
-        }
-
-        payload.projects.forEach { bp ->
-            val projectId = projectDao.insertProject(
-                ProjectEntity(
-                    name = bp.name,
-                    patternSource = bp.patternSource,
-                    status = bp.status,
-                    note = bp.note
-                )
-            )
-            bp.threadRefs.forEach { ref ->
-                val thread = threadDao.findByBrandAndCode(ref.brandId, ref.code)
-                if (thread != null) {
-                    projectDao.addThreadToProject(
-                        ProjectThreadCrossRef(projectId = projectId, threadId = thread.id)
+                    threadDao.insertThread(
+                        ThreadEntity(
+                            brandId = bt.brandId,
+                            brandName = bt.brandName,
+                            code = bt.code,
+                            name = bt.name,
+                            hexColor = bt.hexColor,
+                            colorFamily = bt.colorFamily,
+                            quantity = bt.quantity,
+                            isOnShoppingList = bt.isOnShoppingList,
+                            note = bt.note,
+                            isGlitter = bt.isGlitter,
+                            gradientColors = bt.gradientColors
+                        )
                     )
                 }
+                restoredCount++
             }
+
+            val existingProjectsByName = projectDao.getAllProjectsWithThreads()
+                .associateBy { it.project.name.trim().lowercase() }
+                .toMutableMap()
+
+            payload.projects.forEach { bp ->
+                val normalizedName = bp.name.trim().lowercase()
+                val existingProject = existingProjectsByName[normalizedName]
+                val projectId: Long
+                val existingThreadIds: Set<Long>
+
+                if (existingProject != null) {
+                    projectId = existingProject.project.id
+                    existingThreadIds = existingProject.threads.map { it.id }.toSet()
+                } else {
+                    projectId = projectDao.insertProject(
+                        ProjectEntity(
+                            name = bp.name.trim(),
+                            patternSource = bp.patternSource,
+                            status = bp.status,
+                            note = bp.note
+                        )
+                    )
+                    existingThreadIds = emptySet()
+                }
+
+                bp.threadRefs.forEach { ref ->
+                    val thread = threadDao.findByBrandAndCode(ref.brandId, ref.code)
+                    if (thread != null && thread.id !in existingThreadIds) {
+                        projectDao.addThreadToProject(
+                            ProjectThreadCrossRef(projectId = projectId, threadId = thread.id)
+                        )
+                    }
+                }
+            }
+            restoredCount
         }
-        return restoredCount
     }
 }

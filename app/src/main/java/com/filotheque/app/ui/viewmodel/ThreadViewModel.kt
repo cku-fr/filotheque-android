@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -56,7 +57,11 @@ class ThreadViewModel(private val repository: ThreadRepository) : ViewModel() {
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
+    private val _isLoaded = MutableStateFlow(false)
+    val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
+
     val allThreads: StateFlow<List<ThreadEntity>> = repository.observeAllThreads()
+        .onEach { _isLoaded.value = true }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val inventoryThreads: StateFlow<List<ThreadEntity>> = combine(
@@ -251,7 +256,9 @@ class ThreadViewModel(private val repository: ThreadRepository) : ViewModel() {
             try {
                 val count = repository.importBackupJson(rawJson)
                 _snackbarMessage.value = "Sauvegarde restaurée ($count fils mis à jour)"
-            } catch (e: Exception) {
+            } catch (e: IllegalArgumentException) {
+                _snackbarMessage.value = e.message ?: "Erreur d'import : fichier invalide"
+            } catch (_: Exception) {
                 _snackbarMessage.value = "Erreur d'import : fichier invalide"
             }
         }

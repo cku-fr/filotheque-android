@@ -23,8 +23,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -38,15 +40,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -54,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.ui.components.AddThreadSheet
 import com.filotheque.app.ui.components.AddThreadTab
@@ -64,7 +68,9 @@ import com.filotheque.app.ui.viewmodel.BrandFilter
 import com.filotheque.app.ui.viewmodel.ChartStatusFilter
 import com.filotheque.app.ui.viewmodel.ProjectViewModel
 import com.filotheque.app.ui.viewmodel.ThreadViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class MainTab(val label: String) {
     INVENTORY("Inventaire"),
@@ -83,23 +89,25 @@ fun MainScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var currentTab by remember { mutableStateOf(MainTab.INVENTORY) }
+    var currentTab by rememberSaveable { mutableStateOf(MainTab.INVENTORY) }
     var showAddThreadSheet by remember { mutableStateOf(false) }
     var editingCustomThread by remember { mutableStateOf<ThreadEntity?>(null) }
     var showSettingsSheet by remember { mutableStateOf(false) }
+    var pendingImportJson by remember { mutableStateOf<String?>(null) }
 
-    val filter by threadViewModel.filter.collectAsState()
-    val allThreads by threadViewModel.allThreads.collectAsState()
-    val inventoryThreads by threadViewModel.inventoryThreads.collectAsState()
-    val chartThreads by threadViewModel.chartThreads.collectAsState()
-    val shoppingList by threadViewModel.shoppingList.collectAsState()
-    val selectedThread by threadViewModel.selectedThread.collectAsState()
-    val equivalents by threadViewModel.equivalents.collectAsState()
-    val closestDmc by threadViewModel.closestDmcSuggestion.collectAsState()
-    val snackbarMessage by threadViewModel.snackbarMessage.collectAsState()
+    val filter by threadViewModel.filter.collectAsStateWithLifecycle()
+    val isLoaded by threadViewModel.isLoaded.collectAsStateWithLifecycle()
+    val allThreads by threadViewModel.allThreads.collectAsStateWithLifecycle()
+    val inventoryThreads by threadViewModel.inventoryThreads.collectAsStateWithLifecycle()
+    val chartThreads by threadViewModel.chartThreads.collectAsStateWithLifecycle()
+    val shoppingList by threadViewModel.shoppingList.collectAsStateWithLifecycle()
+    val selectedThread by threadViewModel.selectedThread.collectAsStateWithLifecycle()
+    val equivalents by threadViewModel.equivalents.collectAsStateWithLifecycle()
+    val closestDmc by threadViewModel.closestDmcSuggestion.collectAsStateWithLifecycle()
+    val snackbarMessage by threadViewModel.snackbarMessage.collectAsStateWithLifecycle()
 
-    val projects by projectViewModel.projects.collectAsState()
-    val selectedProjectId by projectViewModel.selectedProjectId.collectAsState()
+    val projects by projectViewModel.projects.collectAsStateWithLifecycle()
+    val selectedProjectId by projectViewModel.selectedProjectId.collectAsStateWithLifecycle()
 
     LaunchedEffect(snackbarMessage) {
         snackbarMessage?.let {
@@ -113,11 +121,17 @@ fun MainScreen(
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
-            val json = threadViewModel.exportBackupJson()
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(json.toByteArray())
+            try {
+                val json = threadViewModel.exportBackupJson()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray())
+                    } ?: error("Flux de sortie indisponible")
+                }
+                snackbarHostState.showSnackbar("Sauvegarde exportée !")
+            } catch (_: Exception) {
+                snackbarHostState.showSnackbar("Erreur lors de l'export de la sauvegarde")
             }
-            snackbarHostState.showSnackbar("Sauvegarde exportée !")
         }
     }
 
@@ -125,9 +139,19 @@ fun MainScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-        if (raw != null) {
-            threadViewModel.importBackupJson(raw)
+        scope.launch {
+            try {
+                val raw = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }
+                if (raw != null) {
+                    pendingImportJson = raw
+                } else {
+                    snackbarHostState.showSnackbar("Impossible de lire le fichier sélectionné")
+                }
+            } catch (_: Exception) {
+                snackbarHostState.showSnackbar("Impossible de lire le fichier sélectionné")
+            }
         }
     }
 
@@ -258,6 +282,7 @@ fun MainScreen(
                         viewMode = filter.viewMode,
                         sortMode = filter.sortMode,
                         selectedColorFamily = filter.colorFamily,
+                        isLoaded = isLoaded,
                         emptyMessage = "Votre boîte est vide. Ajoutez vos fils depuis Nuanciers ou via le bouton + Ajouter !",
                         onSelectColorFamily = threadViewModel::setColorFamily,
                         onToggleViewMode = threadViewModel::toggleViewMode,
@@ -299,6 +324,7 @@ fun MainScreen(
                         viewMode = filter.viewMode,
                         sortMode = filter.sortMode,
                         selectedColorFamily = filter.colorFamily,
+                        isLoaded = isLoaded,
                         emptyMessage = "Aucun fil trouvé pour ces critères.",
                         onSelectColorFamily = threadViewModel::setColorFamily,
                         onToggleViewMode = threadViewModel::toggleViewMode,
@@ -393,6 +419,31 @@ fun MainScreen(
             onDismiss = { showSettingsSheet = false },
             onExportClick = { exportLauncher.launch("filotheque-sauvegarde.json") },
             onImportClick = { importLauncher.launch(arrayOf("application/json")) }
+        )
+    }
+
+    pendingImportJson?.let { raw ->
+        AlertDialog(
+            onDismissRequest = { pendingImportJson = null },
+            title = { Text("Importer cette sauvegarde ?") },
+            text = {
+                Text("Les quantités, notes et listes de courses des fils présents dans le fichier seront restaurées. Les projets existants portant le même nom seront fusionnés sans doublon.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingImportJson = null
+                        threadViewModel.importBackupJson(raw)
+                    }
+                ) {
+                    Text("Importer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingImportJson = null }) {
+                    Text("Annuler")
+                }
+            }
         )
     }
 }

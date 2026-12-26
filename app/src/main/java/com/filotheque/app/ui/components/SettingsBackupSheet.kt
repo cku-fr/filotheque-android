@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
@@ -14,6 +15,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +48,7 @@ fun SettingsBackupSheet(
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var availableUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     var downloadProgress by remember { mutableIntStateOf(-1) }
+    var showInstallPermissionDialog by remember { mutableStateOf(false) }
 
     val ownedColors = allThreads.count { it.quantity > 0 }
     val totalSkeins = allThreads.sumOf { it.quantity }
@@ -111,6 +114,10 @@ fun SettingsBackupSheet(
                 Button(
                     onClick = {
                         val info = availableUpdate ?: return@Button
+                        if (!OtaUpdater.canInstallPackages(context)) {
+                            showInstallPermissionDialog = true
+                            return@Button
+                        }
                         downloadProgress = 0
                         scope.launch {
                             try {
@@ -158,5 +165,30 @@ fun SettingsBackupSheet(
                 Text(msg, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+
+    if (showInstallPermissionDialog) {
+        AlertDialog(
+            onDismissRequest = { showInstallPermissionDialog = false },
+            title = { Text("Autoriser les mises à jour") },
+            text = {
+                Text("Pour installer les mises à jour de Filothèque, Android demande une autorisation unique pour installer des applications depuis cette source.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showInstallPermissionDialog = false
+                        context.startActivity(OtaUpdater.createUnknownSourcesSettingsIntent(context))
+                    }
+                ) {
+                    Text("Ouvrir les réglages")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInstallPermissionDialog = false }) {
+                    Text("Annuler")
+                }
+            }
+        )
     }
 }
