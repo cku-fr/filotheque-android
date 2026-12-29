@@ -3,6 +3,7 @@ package com.filotheque.app.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -67,10 +70,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.ui.components.AddThreadSheet
@@ -105,6 +112,12 @@ fun MainScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val dismissKeyboard: () -> Unit = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val extColors = FilothequeTheme.colors
 
@@ -178,6 +191,9 @@ fun MainScreen(
     }
 
     Scaffold(
+        modifier = Modifier.pointerInput(Unit) {
+            detectTapGestures(onTap = { dismissKeyboard() })
+        },
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -199,7 +215,10 @@ fun MainScreen(
                         )
                     },
                     actions = {
-                        IconButton(onClick = { showSettingsSheet = true }) {
+                        IconButton(onClick = {
+                            dismissKeyboard()
+                            showSettingsSheet = true
+                        }) {
                             Icon(
                                 Icons.Default.Settings,
                                 contentDescription = "Statistiques et sauvegarde"
@@ -252,6 +271,8 @@ fun MainScreen(
                                 }
                             },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { dismissKeyboard() }),
                             shape = RoundedCornerShape(24.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surface,
@@ -264,14 +285,20 @@ fun MainScreen(
                                 .heightIn(min = 50.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        IconButton(onClick = { showPhotoPickerSheet = true }) {
+                        IconButton(onClick = {
+                            dismissKeyboard()
+                            showPhotoPickerSheet = true
+                        }) {
                             Icon(
                                 imageVector = Icons.Default.CameraAlt,
                                 contentDescription = "Reconnaître un fil par photo",
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
-                        IconButton(onClick = { showFiltersMenu = true }) {
+                        IconButton(onClick = {
+                            dismissKeyboard()
+                            showFiltersMenu = true
+                        }) {
                             BadgedBox(
                                 badge = {
                                     if (hasActiveBrandOrStatus) {
@@ -393,7 +420,10 @@ fun MainScreen(
             when (currentTab) {
                 MainTab.INVENTORY, MainTab.CHARTS -> {
                     ExtendedFloatingActionButton(
-                        onClick = { showAddThreadSheet = true },
+                        onClick = {
+                            dismissKeyboard()
+                            showAddThreadSheet = true
+                        },
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         icon = { Icon(Icons.Default.Add, contentDescription = null) },
@@ -402,7 +432,10 @@ fun MainScreen(
                 }
                 MainTab.BRACELETS -> {
                     ExtendedFloatingActionButton(
-                        onClick = { showCreateBraceletSheet = true },
+                        onClick = {
+                            dismissKeyboard()
+                            showCreateBraceletSheet = true
+                        },
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         icon = { Icon(Icons.Default.Add, contentDescription = null) },
@@ -423,21 +456,30 @@ fun MainScreen(
                 )
                 NavigationBarItem(
                     selected = currentTab == MainTab.INVENTORY,
-                    onClick = { currentTab = MainTab.INVENTORY },
+                    onClick = {
+                        dismissKeyboard()
+                        currentTab = MainTab.INVENTORY
+                    },
                     icon = { Icon(Icons.Default.Inventory2, contentDescription = null) },
                     label = { Text(MainTab.INVENTORY.label) },
                     colors = itemColors
                 )
                 NavigationBarItem(
                     selected = currentTab == MainTab.CHARTS,
-                    onClick = { currentTab = MainTab.CHARTS },
+                    onClick = {
+                        dismissKeyboard()
+                        currentTab = MainTab.CHARTS
+                    },
                     icon = { Icon(Icons.Default.ColorLens, contentDescription = null) },
                     label = { Text(MainTab.CHARTS.label) },
                     colors = itemColors
                 )
                 NavigationBarItem(
                     selected = currentTab == MainTab.SHOPPING,
-                    onClick = { currentTab = MainTab.SHOPPING },
+                    onClick = {
+                        dismissKeyboard()
+                        currentTab = MainTab.SHOPPING
+                    },
                     icon = {
                         BadgedBox(
                             badge = {
@@ -459,7 +501,10 @@ fun MainScreen(
                 )
                 NavigationBarItem(
                     selected = currentTab == MainTab.BRACELETS,
-                    onClick = { currentTab = MainTab.BRACELETS },
+                    onClick = {
+                        dismissKeyboard()
+                        currentTab = MainTab.BRACELETS
+                    },
                     icon = { Icon(Icons.Default.Style, contentDescription = null) },
                     label = { Text(MainTab.BRACELETS.label) },
                     colors = itemColors
@@ -485,8 +530,14 @@ fun MainScreen(
                         emptyMessage = "Ajoutez vos premières échevettes depuis les nuanciers ou avec le bouton Ajouter.",
                         emptyActionLabel = "Ouvrir les nuanciers",
                         onEmptyAction = { currentTab = MainTab.CHARTS },
-                        onSelectColorFamily = threadViewModel::setColorFamily,
-                        onThreadClick = threadViewModel::selectThread,
+                        onSelectColorFamily = {
+                            dismissKeyboard()
+                            threadViewModel.setColorFamily(it)
+                        },
+                        onThreadClick = {
+                            dismissKeyboard()
+                            threadViewModel.selectThread(it)
+                        },
                         onAdjustQuantity = threadViewModel::adjustQuantity
                     )
                 }
@@ -505,8 +556,14 @@ fun MainScreen(
                             threadViewModel.setColorFamily("Toutes")
                             threadViewModel.setChartStatus(ChartStatusFilter.ALL)
                         },
-                        onSelectColorFamily = threadViewModel::setColorFamily,
-                        onThreadClick = threadViewModel::selectThread,
+                        onSelectColorFamily = {
+                            dismissKeyboard()
+                            threadViewModel.setColorFamily(it)
+                        },
+                        onThreadClick = {
+                            dismissKeyboard()
+                            threadViewModel.selectThread(it)
+                        },
                         onAdjustQuantity = threadViewModel::adjustQuantity
                     )
                 }
