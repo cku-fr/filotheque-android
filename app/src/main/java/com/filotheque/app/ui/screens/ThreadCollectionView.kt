@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -42,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -240,9 +240,11 @@ fun EmptyStateIllustration(
         Image(
             painter = painterResource(id = drawableRes),
             contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
-                .width(184.dp)
-                .height(148.dp)
+                .size(168.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .border(1.dp, FilothequeTheme.colors.swatchBorder, RoundedCornerShape(24.dp))
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
