@@ -181,7 +181,18 @@ class ThreadViewModel(private val repository: ThreadRepository) : ViewModel() {
     fun removeFromShoppingList(thread: ThreadEntity) {
         viewModelScope.launch {
             repository.setShoppingList(thread.id, false)
-            _snackbarMessage.value = "${thread.brandName} ${thread.code} retiré des courses"
+            if (_selectedThread.value?.id == thread.id) {
+                _selectedThread.value = _selectedThread.value?.copy(isOnShoppingList = false)
+            }
+        }
+    }
+
+    fun restoreToShoppingList(thread: ThreadEntity) {
+        viewModelScope.launch {
+            repository.setShoppingList(thread.id, true)
+            if (_selectedThread.value?.id == thread.id) {
+                _selectedThread.value = _selectedThread.value?.copy(isOnShoppingList = true)
+            }
         }
     }
 

@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Card
@@ -37,13 +39,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.domain.color.ColorUtils
+import com.filotheque.app.ui.theme.FilothequeTheme
 import com.filotheque.app.ui.theme.TextPrimary
+import com.filotheque.app.ui.theme.withTabularNumbers
 
 fun parseComposeColor(hex: String): Color {
     val (r, g, b) = ColorUtils.parseHex(hex)
@@ -63,10 +71,74 @@ fun swatchBrush(thread: ThreadEntity): Brush {
     }
 }
 
-fun threadDisplayName(thread: ThreadEntity): String = buildString {
-    if (thread.isGlitter) append("✨ ")
-    if (thread.gradientColors.isNotBlank()) append("🌈 ")
-    append(thread.name)
+fun threadSemanticSummary(thread: ThreadEntity): String = buildString {
+    append("${thread.brandName} ${thread.code} ${thread.name}")
+    if (thread.isGlitter) append(", pailleté")
+    if (thread.gradientColors.isNotBlank()) append(", multicolore")
+    when (thread.quantity) {
+        0 -> append(", absent du stock")
+        1 -> append(", 1 échevette en stock")
+        else -> append(", ${thread.quantity} échevettes en stock")
+    }
+    if (thread.isOnShoppingList) append(", dans la liste de courses")
+}
+
+fun colorFamilyDotBrush(family: String): Brush = when (family) {
+    "Toutes" -> Brush.sweepGradient(
+        listOf(
+            Color(0xFFC96F53),
+            Color(0xFFD9B166),
+            Color(0xFF7B9E87),
+            Color(0xFF7B9BB0),
+            Color(0xFFA086B0),
+            Color(0xFFC96F53)
+        )
+    )
+    "Blanc" -> SolidColor(Color(0xFFFAF8F4))
+    "Noir/Gris" -> SolidColor(Color(0xFF4A4643))
+    "Rouge" -> SolidColor(Color(0xFFC04843))
+    "Rose" -> SolidColor(Color(0xFFD98FA0))
+    "Orange" -> SolidColor(Color(0xFFD98245))
+    "Jaune" -> SolidColor(Color(0xFFE0C258))
+    "Vert" -> SolidColor(Color(0xFF6B966E))
+    "Bleu" -> SolidColor(Color(0xFF5D84A8))
+    "Violet" -> SolidColor(Color(0xFF8C6FA3))
+    "Marron" -> SolidColor(Color(0xFF8F684A))
+    else -> SolidColor(Color(0xFFA69D93))
+}
+
+@Composable
+fun ThreadSpecialIcons(
+    thread: ThreadEntity,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    modifier: Modifier = Modifier
+) {
+    val hasGlitter = thread.isGlitter
+    val hasGradient = thread.gradientColors.isNotBlank()
+    if (!hasGlitter && !hasGradient) return
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (hasGlitter) {
+            Icon(
+                imageVector = Icons.Default.AutoAwesome,
+                contentDescription = "Fil pailleté",
+                tint = tint,
+                modifier = Modifier.size(12.dp)
+            )
+        }
+        if (hasGradient) {
+            Icon(
+                imageVector = Icons.Default.Gradient,
+                contentDescription = "Fil multicolore",
+                tint = tint,
+                modifier = Modifier.size(12.dp)
+            )
+        }
+    }
 }
 
 @Composable
@@ -74,7 +146,7 @@ fun GlitterOverlay(
     isLightBackground: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val sparkleColor = if (isLightBackground) Color(0xFFFFC107) else Color.White
+    val sparkleColor = if (isLightBackground) Color(0xFFD99A1E) else Color.White
     val secondaryColor = if (isLightBackground) Color.White else Color(0xFFFFF3B0)
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
@@ -130,23 +202,27 @@ fun ThreadGridCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val swatchColor = parseComposeColor(thread.hexColor)
-    val onSwatchColor = if (ColorUtils.isLightColor(thread.hexColor)) TextPrimary else Color.White
+    val extColors = FilothequeTheme.colors
+    val summary = threadSemanticSummary(thread)
 
     Card(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .semantics(mergeDescendants = true) { contentDescription = summary }
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
-        Column(modifier = Modifier.padding(8.dp)) {
+        Column {
+            // Color block (generous skein card proportion)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(74.dp)
+                    .padding(start = 6.dp, end = 6.dp, top = 6.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(swatchBrush(thread))
-                    .border(1.dp, Color.Black.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                    .border(1.dp, extColors.swatchBorder, RoundedCornerShape(10.dp))
             ) {
                 if (thread.isGlitter) {
                     GlitterOverlay(isLightBackground = ColorUtils.isLightColor(thread.hexColor))
@@ -159,13 +235,13 @@ fun ThreadGridCard(
                     if (thread.isOnShoppingList) {
                         Surface(
                             modifier = Modifier.align(Alignment.TopStart),
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.secondary
+                            shape = RoundedCornerShape(7.dp),
+                            color = MaterialTheme.colorScheme.primary
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ShoppingCart,
                                 contentDescription = "À acheter",
-                                tint = MaterialTheme.colorScheme.onSecondary,
+                                tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.padding(3.dp).size(12.dp)
                             )
                         }
@@ -173,43 +249,55 @@ fun ThreadGridCard(
                     if (thread.quantity > 0) {
                         Surface(
                             modifier = Modifier.align(Alignment.TopEnd),
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color.White.copy(alpha = 0.92f),
-                            shadowElevation = 1.dp
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xF0FFFFFF),
+                            border = BorderStroke(0.5.dp, Color(0x22231F1D))
                         ) {
                             Text(
                                 text = "×${thread.quantity}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelMedium.withTabularNumbers(),
                                 color = TextPrimary,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                             )
                         }
                     }
-                    Text(
-                        text = thread.code,
-                        color = onSwatchColor,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        modifier = Modifier.align(Alignment.BottomStart)
-                    )
                 }
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = thread.brandName.uppercase(),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1
-            )
-            Text(
-                text = threadDisplayName(thread),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+
+            // Neutral cartonnette label band below swatch
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 7.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = thread.code,
+                        style = MaterialTheme.typography.titleSmall.withTabularNumbers(),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    ThreadSpecialIcons(
+                        thread = thread,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(modifier = Modifier.height(1.dp))
+                Text(
+                    text = thread.name,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -221,7 +309,8 @@ fun ThreadListRow(
     onAdjustQuantity: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val swatchColor = parseComposeColor(thread.hexColor)
+    val extColors = FilothequeTheme.colors
+    val haptic = LocalHapticFeedback.current
 
     Card(
         modifier = modifier
@@ -239,10 +328,10 @@ fun ThreadListRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(swatchBrush(thread))
-                    .border(1.dp, Color.Black.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
+                    .border(1.dp, extColors.swatchBorder, RoundedCornerShape(10.dp))
             ) {
                 if (thread.isGlitter) {
                     GlitterOverlay(isLightBackground = ColorUtils.isLightColor(thread.hexColor))
@@ -252,32 +341,40 @@ fun ThreadListRow(
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text(
                         text = "${thread.brandName} ${thread.code}",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
+                        style = MaterialTheme.typography.titleSmall.withTabularNumbers(),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    ThreadSpecialIcons(thread = thread)
                     if (thread.isOnShoppingList) {
                         Icon(
                             imageVector = Icons.Default.ShoppingCart,
                             contentDescription = "À acheter",
-                            tint = MaterialTheme.colorScheme.secondary,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(14.dp)
                         )
                     }
                 }
                 Text(
-                    text = threadDisplayName(thread),
-                    fontSize = 12.sp,
+                    text = thread.name,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onAdjustQuantity(-1) }) {
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onAdjustQuantity(-1)
+                    }
+                ) {
                     Box(
                         modifier = Modifier
                             .size(30.dp)
@@ -285,16 +382,25 @@ fun ThreadListRow(
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Remove, contentDescription = "Retirer", modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Default.Remove,
+                            contentDescription = "Retirer une échevette de ${thread.code}",
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
                 Text(
                     text = thread.quantity.toString(),
+                    style = MaterialTheme.typography.titleSmall.withTabularNumbers(),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
-                IconButton(onClick = { onAdjustQuantity(1) }) {
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onAdjustQuantity(1)
+                    }
+                ) {
                     Box(
                         modifier = Modifier
                             .size(30.dp)
@@ -302,7 +408,11 @@ fun ThreadListRow(
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "Ajouter", modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = "Ajouter une échevette de ${thread.code}",
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }

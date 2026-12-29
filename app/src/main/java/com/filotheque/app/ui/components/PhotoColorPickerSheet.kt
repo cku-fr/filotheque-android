@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -61,16 +62,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.domain.color.ColorUtils
 import com.filotheque.app.ui.theme.FilothequeTheme
+import com.filotheque.app.ui.theme.withTabularNumbers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -121,6 +123,7 @@ fun PhotoColorPickerContent(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val extColors = FilothequeTheme.colors
 
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var imageSize by remember { mutableStateOf(IntSize.Zero) }
@@ -192,173 +195,190 @@ fun PhotoColorPickerContent(
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "Reconnaissance couleur par photo",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.semantics { heading() }
         )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Prenez une photo à la lumière naturelle puis touchez le fil pour détecter sa teinte (moyenne 9×9 px).",
-                fontSize = 12.5.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Prenez une photo à la lumière naturelle puis touchez le fil pour détecter sa teinte (moyenne 9×9 px).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = {
-                        val (file, uri) = createTempImageFileAndUri(context)
-                        pendingCameraFile = file
-                        pendingCameraUri = uri
-                        cameraLauncher.launch(uri)
-                    },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Photo")
-                }
-                OutlinedButton(
-                    onClick = {
-                        galleryLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Galerie")
-                }
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(
+                onClick = {
+                    val (file, uri) = createTempImageFileAndUri(context)
+                    pendingCameraFile = file
+                    pendingCameraUri = uri
+                    cameraLauncher.launch(uri)
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = "Prendre une photo du fil" },
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Photo")
             }
-
-            bitmap?.let { bmp ->
-                Spacer(modifier = Modifier.height(14.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f))
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
-                        .onSizeChanged { imageSize = it }
-                        .pointerInput(bmp) {
-                            detectTapGestures { offset -> updateSampleAt(offset) }
-                        }
-                        .pointerInput(bmp) {
-                            detectDragGestures { change, _ ->
-                                change.consume()
-                                updateSampleAt(change.position)
-                            }
-                        }
-                ) {
-                    Image(
-                        bitmap = bmp.asImageBitmap(),
-                        contentDescription = "Photo du fil",
-                        contentScale = ContentScale.FillBounds,
-                        modifier = Modifier.fillMaxSize()
+            OutlinedButton(
+                onClick = {
+                    galleryLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
-                    reticlePos?.let { pos ->
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawCircle(
-                                color = Color.White,
-                                radius = 22f,
-                                center = pos,
-                                style = Stroke(width = 5f)
-                            )
-                            drawCircle(
-                                color = Color.Black,
-                                radius = 24f,
-                                center = pos,
-                                style = Stroke(width = 2f)
-                            )
-                        }
-                    }
-                }
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = "Choisir une photo dans la galerie" },
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Galerie")
             }
+        }
 
-            sampledHex?.let { hex ->
-                Spacer(modifier = Modifier.height(14.dp))
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(parseComposeColor(hex))
-                                .border(1.dp, Color.Black.copy(alpha = 0.2f), CircleShape)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Couleur détectée : $hex", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(
-                                "Famille : ${ColorUtils.classifyColorFamily(hex)}",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (pickColorOnly) {
-                            Button(
-                                onClick = {
-                                    onColorPicked(hex)
-                                    onDismiss()
-                                },
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Text("Utiliser")
-                            }
+        bitmap?.let { bmp ->
+            Spacer(modifier = Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f))
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                    .onSizeChanged { imageSize = it }
+                    .pointerInput(bmp) {
+                        detectTapGestures { offset -> updateSampleAt(offset) }
+                    }
+                    .pointerInput(bmp) {
+                        detectDragGestures { change, _ ->
+                            change.consume()
+                            updateSampleAt(change.position)
                         }
                     }
-                }
-
-                if (dmcMatches.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("Top 3 DMC les plus proches", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    dmcMatches.forEach { match ->
-                        MatchRow(
-                            match = match,
-                            onClick = {
-                                if (pickColorOnly) {
-                                    onColorPicked(hex)
-                                } else {
-                                    onThreadSelected(match.thread)
-                                }
-                                onDismiss()
-                            }
+            ) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Photo du fil à échantillonner",
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize()
+                )
+                reticlePos?.let { pos ->
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCircle(
+                            color = Color.White,
+                            radius = 22f,
+                            center = pos,
+                            style = Stroke(width = 5f)
                         )
-                    }
-                }
-
-                if (anchorMatches.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text("Top 3 Anchor les plus proches", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    anchorMatches.forEach { match ->
-                        MatchRow(
-                            match = match,
-                            onClick = {
-                                if (pickColorOnly) {
-                                    onColorPicked(hex)
-                                } else {
-                                    onThreadSelected(match.thread)
-                                }
-                                onDismiss()
-                            }
+                        drawCircle(
+                            color = Color.Black,
+                            radius = 24f,
+                            center = pos,
+                            style = Stroke(width = 2f)
                         )
                     }
                 }
             }
         }
+
+        sampledHex?.let { hex ->
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(parseComposeColor(hex))
+                            .border(1.dp, extColors.swatchBorder, CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Couleur détectée : $hex",
+                            style = MaterialTheme.typography.titleSmall.withTabularNumbers()
+                        )
+                        Text(
+                            text = "Famille : ${ColorUtils.classifyColorFamily(hex)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (pickColorOnly) {
+                        Button(
+                            onClick = {
+                                onColorPicked(hex)
+                                onDismiss()
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Utiliser")
+                        }
+                    }
+                }
+            }
+
+            if (dmcMatches.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Top 3 DMC les plus proches",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                dmcMatches.forEach { match ->
+                    MatchRow(
+                        match = match,
+                        onClick = {
+                            if (pickColorOnly) {
+                                onColorPicked(hex)
+                            } else {
+                                onThreadSelected(match.thread)
+                            }
+                            onDismiss()
+                        }
+                    )
+                }
+            }
+
+            if (anchorMatches.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Top 3 Anchor les plus proches",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                anchorMatches.forEach { match ->
+                    MatchRow(
+                        match = match,
+                        onClick = {
+                            if (pickColorOnly) {
+                                onColorPicked(hex)
+                            } else {
+                                onThreadSelected(match.thread)
+                            }
+                            onDismiss()
+                        }
+                    )
+                }
+            }
+        }
     }
+}
 
 @Composable
 private fun MatchRow(
@@ -366,34 +386,47 @@ private fun MatchRow(
     onClick: () -> Unit
 ) {
     val t = match.thread
+    val extColors = FilothequeTheme.colors
+    val deltaText = String.format("%.1f", match.deltaE)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${threadSemanticSummary(t)}, écart Delta E $deltaText"
+            }
             .clickable(onClick = onClick)
-            .padding(vertical = 5.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(32.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(parseComposeColor(t.hexColor))
-                .border(1.dp, Color.Black.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
+                .border(1.dp, extColors.swatchBorder, RoundedCornerShape(8.dp))
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text("${t.brandName} ${t.code} — ${t.name}", fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-            Text("ΔE = ${String.format("%.1f", match.deltaE)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = "${t.brandName} ${t.code} — ${t.name}",
+                style = MaterialTheme.typography.bodyMedium.withTabularNumbers(),
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = "ΔE = $deltaText",
+                style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         if (t.quantity > 0) {
-            val extColors = FilothequeTheme.colors
             Surface(shape = RoundedCornerShape(8.dp), color = extColors.successContainer) {
                 Text(
                     text = "×${t.quantity}",
+                    style = MaterialTheme.typography.labelMedium.withTabularNumbers(),
                     color = extColors.success,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                 )
             }
         }

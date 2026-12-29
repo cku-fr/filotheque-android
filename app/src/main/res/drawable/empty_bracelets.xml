@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="128dp"
+    android:viewportWidth="160"
+    android:viewportHeight="128">
+    <!-- Soft shadow base -->
+    <path
+        android:fillColor="#1A6E665F"
+        android:pathData="M34,110 C34,106.5 54.6,104 80,104 C105.4,104 126,106.5 126,110 C126,113.5 105.4,116 80,116 C54.6,116 34,113.5 34,110 Z" />
+
+    <!-- Top loop -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8F857B"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M80,16 C70,16 66,24 72,30 L80,36 L88,30 C94,24 90,16 80,16 Z" />
+
+    <!-- Knot at top of bracelet -->
+    <path
+        android:fillColor="#C96F53"
+        android:strokeColor="#8F857B"
+        android:strokeWidth="1.5"
+        android:pathData="M73,34 C73,31.8 76.1,30 80,30 C83.9,30 87,31.8 87,34 C87,36.2 83.9,38 80,38 C76.1,38 73,36.2 73,34 Z" />
+
+    <!-- Woven band background -->
+    <path
+        android:fillColor="#EFEAE0"
+        android:strokeColor="#8F857B"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M67,38 L93,38 L93,76 L80,86 L67,76 Z" />
+
+    <!-- Chevron Row 1: Terracotta -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#C96F53"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M70,44 L80,52 L90,44" />
+
+    <!-- Chevron Row 2: Mustard -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D9B166"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M70,53 L80,61 L90,53" />
+
+    <!-- Chevron Row 3: Sage -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#7B9E87"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M70,62 L80,70 L90,62" />
+
+    <!-- Chevron Row 4: Soft blue -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#7B9BB0"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M70,71 L80,79 L90,71" />
+
+    <!-- Loose fanned strands below -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#C96F53"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M69,78 C64,88 54,96 42,102" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D9B166"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M74,82 C70,92 64,100 56,108" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#7B9E87"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M80,86 C79,95 79,102 80,109" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#7B9BB0"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M86,82 C90,92 96,100 104,108" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#C96F53"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M91,78 C96,88 106,96 118,102" />
+
+    <!-- Delicate accent dots -->
+    <path
+        android:fillColor="#D9B166"
+        android:pathData="M43,54 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+    <path
+        android:fillColor="#7B9E87"
+        android:pathData="M117,46 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    <path
+        android:fillColor="#C96F53"
+        android:pathData="M112,68 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+</vector>

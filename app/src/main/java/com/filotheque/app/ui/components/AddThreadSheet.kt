@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,6 +37,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -50,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -61,13 +64,55 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.domain.color.ColorUtils
+import com.filotheque.app.ui.theme.FilothequeTheme
 import com.filotheque.app.ui.theme.TextPrimary
+import com.filotheque.app.ui.theme.withTabularNumbers
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 enum class AddThreadTab(val label: String) {
     CODES("DMC / Anchor"),
     PHOTO("Par photo"),
     CUSTOM("Marque tierce")
+}
+
+private data class HslColor(val h: Float, val s: Float, val l: Float)
+
+private fun rgbToHsl(r: Int, g: Int, b: Int): HslColor {
+    val rf = r / 255f
+    val gf = g / 255f
+    val bf = b / 255f
+    val max = maxOf(rf, gf, bf)
+    val min = minOf(rf, gf, bf)
+    val d = max - min
+    val l = (max + min) / 2f
+    val s = if (d == 0f) 0f else d / (1f - abs(2f * l - 1f))
+    val h = when {
+        d == 0f -> 0f
+        max == rf -> 60f * (((gf - bf) / d) % 6f)
+        max == gf -> 60f * (((bf - rf) / d) + 2f)
+        else -> 60f * (((rf - gf) / d) + 4f)
+    }.let { if (it < 0f) it + 360f else it }
+    return HslColor(h, s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
+}
+
+private fun hslToHex(h: Float, s: Float, l: Float): String {
+    val c = (1f - abs(2f * l - 1f)) * s
+    val hPrime = ((h % 360f) + 360f) % 360f / 60f
+    val x = c * (1f - abs(hPrime % 2f - 1f))
+    val (r1, g1, b1) = when {
+        hPrime < 1f -> Triple(c, x, 0f)
+        hPrime < 2f -> Triple(x, c, 0f)
+        hPrime < 3f -> Triple(0f, c, x)
+        hPrime < 4f -> Triple(0f, x, c)
+        hPrime < 5f -> Triple(x, 0f, c)
+        else -> Triple(c, 0f, x)
+    }
+    val m = l - c / 2f
+    val r = ((r1 + m).coerceIn(0f, 1f) * 255f).roundToInt()
+    val g = ((g1 + m).coerceIn(0f, 1f) * 255f).roundToInt()
+    val b = ((b1 + m).coerceIn(0f, 1f) * 255f).roundToInt()
+    return String.format("#%02X%02X%02X", r, g, b)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,8 +147,7 @@ fun AddThreadSheet(
         ) {
             Text(
                 text = "Ajouter un fil",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -178,7 +222,7 @@ private fun BatchCodesContent(
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "Tapez un ou plusieurs codes séparés par des virgules ou espaces pour ajouter +1 échevette à chacun (y compris les fils spéciaux E334, C310, S321…).",
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(12.dp))
@@ -253,8 +297,7 @@ fun EditCustomThreadSheet(
         ) {
             Text(
                 text = "Modifier le fil personnalisé",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
             Spacer(modifier = Modifier.height(14.dp))
@@ -285,59 +328,77 @@ private fun CustomThreadContent(
     initialBrand: String = "",
     initialCode: String = "",
     initialName: String = "",
-    initialHex: String = "#98E2C6",
+    initialHex: String = "#7B9E87",
     initialIsGlitter: Boolean = false,
     submitLabel: String = "Enregistrer dans l'inventaire",
     onColorChanged: (String) -> Unit,
     onSave: (brand: String, code: String, name: String, hex: String, isGlitter: Boolean) -> Unit
 ) {
+    val extColors = FilothequeTheme.colors
     var brand by remember(initialBrand) { mutableStateOf(initialBrand) }
     var code by remember(initialCode) { mutableStateOf(initialCode) }
     var name by remember(initialName) { mutableStateOf(initialName) }
     var isGlitter by remember(initialIsGlitter) { mutableStateOf(initialIsGlitter) }
     var showPhotoPicker by remember { mutableStateOf(false) }
 
-    val initialRgb = remember(initialHex) { ColorUtils.parseHex(initialHex) }
-    var r by remember(initialHex) { mutableFloatStateOf(initialRgb.r.toFloat()) }
-    var g by remember(initialHex) { mutableFloatStateOf(initialRgb.g.toFloat()) }
-    var b by remember(initialHex) { mutableFloatStateOf(initialRgb.b.toFloat()) }
+    val initialHsl = remember(initialHex) {
+        val rgb = ColorUtils.parseHex(initialHex)
+        rgbToHsl(rgb.r, rgb.g, rgb.b)
+    }
+    var hue by remember(initialHex) { mutableFloatStateOf(initialHsl.h) }
+    var saturation by remember(initialHex) { mutableFloatStateOf(initialHsl.s) }
+    var lightness by remember(initialHex) { mutableFloatStateOf(initialHsl.l) }
 
-    val hex = remember(r, g, b) {
-        String.format("#%02X%02X%02X", r.roundToInt(), g.roundToInt(), b.roundToInt())
+    val hex = remember(hue, saturation, lightness) {
+        hslToHex(hue, saturation, lightness)
     }
 
     LaunchedEffect(hex) {
         onColorChanged(hex)
     }
 
-    val previewColor = Color(r.roundToInt(), g.roundToInt(), b.roundToInt())
+    val previewColor = parseComposeColor(hex)
     val onPreviewColor = if (ColorUtils.isLightColor(hex)) TextPrimary else Color.White
 
     val presets = listOf(
-        "#E31D42", "#FFA4BE", "#FF8B00", "#FDED54",
-        "#7FB335", "#30C2EC", "#466A8E", "#C8A2C8", "#CB9051", "#1C1B1F"
+        "#C04843", "#D98FA0", "#D98245", "#E0C258",
+        "#6B966E", "#5D84A8", "#8C6FA3", "#8F684A", "#EFEAE0", "#231F1D"
     )
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp)
+                .height(64.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(previewColor)
-                .border(1.dp, Color.Black.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                .border(1.dp, extColors.swatchBorder, RoundedCornerShape(14.dp))
         ) {
             if (isGlitter) {
                 GlitterOverlay(isLightBackground = ColorUtils.isLightColor(hex))
             }
-            Text(
-                text = "${brand.ifBlank { "Marque" }} · $hex${if (isGlitter) " ✨" else ""}",
-                color = onPreviewColor,
-                fontWeight = FontWeight.Bold,
+            Row(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(12.dp)
-            )
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "${brand.ifBlank { "Marque" }} · $hex",
+                    style = MaterialTheme.typography.titleSmall.withTabularNumbers(),
+                    color = onPreviewColor,
+                    fontWeight = FontWeight.Bold
+                )
+                if (isGlitter) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = "Pailleté",
+                        tint = onPreviewColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
         }
 
         if (closestDmc != null) {
@@ -348,7 +409,7 @@ private fun CustomThreadContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -356,11 +417,12 @@ private fun CustomThreadContent(
                             .size(14.dp)
                             .clip(CircleShape)
                             .background(parseComposeColor(closestDmc.hexColor))
+                            .border(0.8.dp, extColors.swatchBorder, CircleShape)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Teinte DMC la plus proche : ${closestDmc.code} (${closestDmc.name})",
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -382,6 +444,11 @@ private fun CustomThreadContent(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        Text(
+            text = "Nuances rapides",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -390,40 +457,94 @@ private fun CustomThreadContent(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .semantics { contentDescription = "Couleur $presetHex" }
+                        .semantics { contentDescription = "Choisir la teinte $presetHex" }
                         .clickable {
                             val rgb = ColorUtils.parseHex(presetHex)
-                            r = rgb.r.toFloat()
-                            g = rgb.g.toFloat()
-                            b = rgb.b.toFloat()
+                            val hsl = rgbToHsl(rgb.r, rgb.g, rgb.b)
+                            hue = hsl.h
+                            saturation = hsl.s
+                            lightness = hsl.l
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(30.dp)
                             .clip(CircleShape)
                             .background(parseComposeColor(presetHex))
-                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                            .border(1.dp, extColors.swatchBorder, CircleShape)
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-        Text("Rouge (${r.roundToInt()})", fontSize = 11.sp)
-        Slider(value = r, onValueChange = { r = it }, valueRange = 0f..255f)
-        Text("Vert (${g.roundToInt()})", fontSize = 11.sp)
-        Slider(value = g, onValueChange = { g = it }, valueRange = 0f..255f)
-        Text("Bleu (${b.roundToInt()})", fontSize = 11.sp)
-        Slider(value = b, onValueChange = { b = it }, valueRange = 0f..255f)
+        Spacer(modifier = Modifier.height(6.dp))
 
+        // Intuitive Hue bar + slider
+        Text(
+            text = "Teinte (${hue.roundToInt()}°)",
+            style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Red,
+                            Color.Yellow,
+                            Color.Green,
+                            Color.Cyan,
+                            Color.Blue,
+                            Color.Magenta,
+                            Color.Red
+                        )
+                    )
+                )
+        )
+        Slider(
+            value = hue,
+            onValueChange = { hue = it },
+            valueRange = 0f..360f,
+            colors = SliderDefaults.colors(
+                thumbColor = parseComposeColor(hslToHex(hue, 0.85f, 0.5f)),
+                activeTrackColor = Color.Transparent,
+                inactiveTrackColor = Color.Transparent
+            )
+        )
+
+        Text(
+            text = "Saturation (${(saturation * 100).roundToInt()} %)",
+            style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Slider(
+            value = saturation,
+            onValueChange = { saturation = it },
+            valueRange = 0f..1f
+        )
+
+        Text(
+            text = "Luminosité (${(lightness * 100).roundToInt()} %)",
+            style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Slider(
+            value = lightness,
+            onValueChange = { lightness = it },
+            valueRange = 0f..1f
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = brand,
                 onValueChange = { brand = it },
                 label = { Text("Marque") },
-                placeholder = { Text("Action, Sostrene...") },
+                placeholder = { Text("Action, Sostrene…") },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
@@ -456,7 +577,18 @@ private fun CustomThreadContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Fil à paillettes ✨", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text("Fil à paillettes", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
             Switch(
                 checked = isGlitter,
                 onCheckedChange = { isGlitter = it }
@@ -488,9 +620,10 @@ private fun CustomThreadContent(
             onDismiss = { showPhotoPicker = false },
             onColorPicked = { pickedHex ->
                 val rgb = ColorUtils.parseHex(pickedHex)
-                r = rgb.r.toFloat()
-                g = rgb.g.toFloat()
-                b = rgb.b.toFloat()
+                val hsl = rgbToHsl(rgb.r, rgb.g, rgb.b)
+                hue = hsl.h
+                saturation = hsl.s
+                lightness = hsl.l
             }
         )
     }

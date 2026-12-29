@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,45 +35,44 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.filotheque.app.R
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.domain.color.ColorUtils
 import com.filotheque.app.ui.components.GlitterOverlay
+import com.filotheque.app.ui.components.ThreadSpecialIcons
 import com.filotheque.app.ui.components.swatchBrush
-import com.filotheque.app.ui.components.threadDisplayName
 import com.filotheque.app.ui.theme.FilothequeTheme
+import com.filotheque.app.ui.theme.withTabularNumbers
 
 @Composable
 fun ShoppingListScreen(
     items: List<ThreadEntity>,
     onMarkPurchased: (ThreadEntity) -> Unit,
     onRemoveItem: (ThreadEntity) -> Unit,
+    onOpenCharts: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val extColors = FilothequeTheme.colors
 
     if (items.isEmpty()) {
-        Box(
-            modifier = modifier.fillMaxSize().padding(32.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Liste de courses vide !", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    "Ajoutez des fils depuis les Nuanciers ou vos Bracelets.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
-                )
-            }
-        }
+        EmptyStateIllustration(
+            drawableRes = R.drawable.empty_shopping,
+            title = "Liste de courses vide",
+            message = "Ajoutez des fils à acheter depuis les nuanciers ou depuis vos bracelets.",
+            actionLabel = "Parcourir les nuanciers",
+            onAction = onOpenCharts,
+            modifier = modifier
+        )
         return
     }
 
@@ -82,10 +80,10 @@ fun ShoppingListScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        item {
+        item(key = "share_header") {
             OutlinedButton(
                 onClick = {
                     val shareText = buildString {
@@ -111,11 +109,10 @@ fun ShoppingListScreen(
         }
 
         grouped.forEach { (brand, brandItems) ->
-            item {
+            item(key = "header_$brand") {
                 Text(
                     text = "${brand.uppercase()} (${brandItems.size})",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge.withTabularNumbers(),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .padding(top = 8.dp, bottom = 2.dp)
@@ -124,20 +121,23 @@ fun ShoppingListScreen(
             }
             items(brandItems, key = { it.id }) { thread ->
                 Card(
+                    modifier = Modifier.animateItem(),
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(40.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(swatchBrush(thread))
-                                .border(1.dp, Color.Black.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                .border(1.dp, extColors.swatchBorder, RoundedCornerShape(10.dp))
                         ) {
                             if (thread.isGlitter) {
                                 GlitterOverlay(isLightBackground = ColorUtils.isLightColor(thread.hexColor))
@@ -145,19 +145,28 @@ fun ShoppingListScreen(
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = thread.code,
+                                    style = MaterialTheme.typography.titleSmall.withTabularNumbers(),
+                                    fontWeight = FontWeight.Bold
+                                )
+                                ThreadSpecialIcons(thread = thread)
+                            }
                             Text(
-                                text = "${thread.code} — ${threadDisplayName(thread)}",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                "En stock : ${thread.quantity}",
-                                fontSize = 12.sp,
+                                text = "${thread.name} · Stock : ${thread.quantity}",
+                                style = MaterialTheme.typography.bodySmall.withTabularNumbers(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Button(
-                            onClick = { onMarkPurchased(thread) },
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onMarkPurchased(thread)
+                            },
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = extColors.successContainer,
@@ -172,7 +181,7 @@ fun ShoppingListScreen(
                         IconButton(onClick = { onRemoveItem(thread) }) {
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = "Retirer de la liste",
+                                contentDescription = "Retirer ${thread.brandName} ${thread.code} de la liste de courses",
                                 tint = extColors.danger
                             )
                         }

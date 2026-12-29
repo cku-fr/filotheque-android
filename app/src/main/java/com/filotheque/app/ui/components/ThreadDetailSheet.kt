@@ -20,8 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
@@ -46,15 +48,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.filotheque.app.data.local.entity.ThreadEntity
 import com.filotheque.app.domain.color.ColorUtils
 import com.filotheque.app.ui.theme.FilothequeTheme
 import com.filotheque.app.ui.theme.TextPrimary
+import com.filotheque.app.ui.theme.withTabularNumbers
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,12 +71,12 @@ fun ThreadDetailSheet(
     onEditCustomThread: (() -> Unit)? = null,
     onDeleteCustomThread: (() -> Unit)? = null
 ) {
-    val swatchColor = parseComposeColor(thread.hexColor)
     val onSwatchColor = if (ColorUtils.isLightColor(thread.hexColor)) TextPrimary else Color.White
     var noteText by remember(thread.id) { mutableStateOf(thread.note) }
     var showDeleteConfirm by remember(thread.id) { mutableStateOf(false) }
     val isCustomThread = thread.brandId != "DMC" && thread.brandId != "ANCHOR"
     val extColors = FilothequeTheme.colors
+    val haptic = LocalHapticFeedback.current
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -88,10 +91,10 @@ fun ThreadDetailSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(88.dp)
+                    .height(92.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(swatchBrush(thread))
-                    .border(1.dp, Color.Black.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                    .border(1.dp, extColors.swatchBorder, RoundedCornerShape(16.dp))
             ) {
                 if (thread.isGlitter) {
                     GlitterOverlay(isLightBackground = ColorUtils.isLightColor(thread.hexColor))
@@ -99,34 +102,59 @@ fun ThreadDetailSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(88.dp)
+                        .height(92.dp)
                         .padding(14.dp)
                 ) {
                     Column(modifier = Modifier.align(Alignment.BottomStart)) {
-                        val subtitle = buildString {
-                            append(thread.brandName.uppercase())
-                            if (thread.isGlitter) append(" · ✨ PAILLETÉ")
-                            if (thread.gradientColors.isNotBlank()) append(" · 🌈 MULTICOLORE")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = thread.brandName.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = onSwatchColor.copy(alpha = 0.88f)
+                            )
+                            if (thread.isGlitter) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = "Pailleté",
+                                    tint = onSwatchColor.copy(alpha = 0.9f),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "PAILLETÉ",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = onSwatchColor.copy(alpha = 0.88f)
+                                )
+                            }
+                            if (thread.gradientColors.isNotBlank()) {
+                                Icon(
+                                    imageVector = Icons.Default.Gradient,
+                                    contentDescription = "Multicolore",
+                                    tint = onSwatchColor.copy(alpha = 0.9f),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "MULTICOLORE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = onSwatchColor.copy(alpha = 0.88f)
+                                )
+                            }
                         }
-                        Text(
-                            text = subtitle,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = onSwatchColor.copy(alpha = 0.85f)
-                        )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "${thread.code} — ${thread.name}",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge.withTabularNumbers(),
                             color = onSwatchColor,
                             modifier = Modifier.semantics { heading() }
                         )
                     }
                     Text(
                         text = thread.colorFamily,
-                        fontSize = 12.sp,
-                        color = onSwatchColor.copy(alpha = 0.85f),
-                        modifier = Modifier.align(Alignment.BottomEnd)
+                        style = MaterialTheme.typography.bodySmall,
+                        color = onSwatchColor.copy(alpha = 0.88f),
+                        modifier = Modifier.align(Alignment.TopEnd)
                     )
                 }
             }
@@ -138,9 +166,17 @@ fun ThreadDetailSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Quantité en stock", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(
+                    text = "Quantité en stock",
+                    style = MaterialTheme.typography.titleMedium
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { onAdjustQuantity(-1) }) {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onAdjustQuantity(-1)
+                        }
+                    ) {
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
@@ -148,16 +184,20 @@ fun ThreadDetailSheet(
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Remove, contentDescription = "Retirer")
+                            Icon(Icons.Default.Remove, contentDescription = "Retirer une échevette")
                         }
                     }
                     Text(
                         text = thread.quantity.toString(),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge.withTabularNumbers(),
                         modifier = Modifier.padding(horizontal = 10.dp)
                     )
-                    IconButton(onClick = { onAdjustQuantity(1) }) {
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onAdjustQuantity(1)
+                        }
+                    ) {
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
@@ -165,7 +205,7 @@ fun ThreadDetailSheet(
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = "Ajouter")
+                            Icon(Icons.Default.Add, contentDescription = "Ajouter une échevette")
                         }
                     }
                 }
@@ -180,14 +220,15 @@ fun ThreadDetailSheet(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "Équivalence(s) DMC ↔ Anchor",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp
+                            text = "Équivalence(s) DMC / Anchor",
+                            style = MaterialTheme.typography.titleSmall
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         equivalents.forEach { eq ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -197,17 +238,20 @@ fun ThreadDetailSheet(
                                             .size(16.dp)
                                             .clip(CircleShape)
                                             .background(parseComposeColor(eq.hexColor))
+                                            .border(0.8.dp, extColors.swatchBorder, CircleShape)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("${eq.brandName} ${eq.code} (${eq.name})", fontSize = 13.sp)
+                                    Text(
+                                        text = "${eq.brandName} ${eq.code} (${eq.name})",
+                                        style = MaterialTheme.typography.bodySmall.withTabularNumbers()
+                                    )
                                 }
                                 if (eq.quantity > 0) {
                                     Surface(shape = RoundedCornerShape(8.dp), color = extColors.successContainer) {
                                         Text(
                                             text = "×${eq.quantity} en stock",
+                                            style = MaterialTheme.typography.labelMedium.withTabularNumbers(),
                                             color = extColors.success,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
@@ -227,7 +271,7 @@ fun ThreadDetailSheet(
                     onUpdateNote(it)
                 },
                 label = { Text("Note personnelle") },
-                placeholder = { Text("Ex : boîte du haut, fil entamé...") },
+                placeholder = { Text("Ex : boîte du haut, fil entamé…") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -235,7 +279,10 @@ fun ThreadDetailSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             Button(
-                onClick = onToggleShoppingList,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleShoppingList()
+                },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -274,7 +321,7 @@ fun ThreadDetailSheet(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
+                                contentColor = extColors.danger
                             )
                         ) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -304,7 +351,8 @@ fun ThreadDetailSheet(
                         onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
+                        containerColor = extColors.danger,
+                        contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
                     Text("Supprimer")
