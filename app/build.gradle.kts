@@ -12,7 +12,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.filotheque.app"
+        applicationId = "com.victor.filotheque"
         minSdk = 26
         targetSdk = 35
         versionCode = 11
